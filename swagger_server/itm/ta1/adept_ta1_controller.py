@@ -31,8 +31,9 @@ class AdeptTa1Controller(ITMTa1Controller):
 
     @classmethod
     def load_config(cls, config_group) -> AdeptConfig:
+        logging.debug("Attempting to load config %s.", config_group)
         if config_group not in cls.configurations.keys():
-            cls.configurations[config_group] = cls.create_config(config_group)
+            cls.init_config(config_group)
         return cls.configurations[config_group]
 
 
@@ -57,7 +58,6 @@ class AdeptTa1Controller(ITMTa1Controller):
         TRAIN_FILENAMES = sorted(resolve_tokens(cfg['ADEPT_TRAIN_FILENAMES'], scenario_files))
         alignment_algorithm = cfg.get('ADEPT_ALIGNMENT_ALGORITHM')
         midpoint_alignment = alignment_algorithm and alignment_algorithm.lower() == 'midpoint'
-        logging.info('TA1 server configured for %s alignment.', 'midpoint' if midpoint_alignment else 'regression')
 
         for key, value in cfg.items():
             if scenarioMatch := scenarioRegex.match(key):
@@ -97,16 +97,20 @@ class AdeptTa1Controller(ITMTa1Controller):
 
 
     @classmethod
-    def init_config(cls):
+    def init_config(cls, config_group: str = None):
         cls.config = Configuration.get_config()
-        cls.server_url = cls.config[builtins.config_group][f"{cls.get_ta1name().upper()}_URL"]
+        if not config_group:
+            config_group = builtins.config_group
+        cls.server_url = cls.config[config_group][f"{cls.get_ta1name().upper()}_URL"]
+        cls.url = cls.get_server_url()
+        logging.info("TA1 Server URL set to %s", cls.server_url)
         if testingMode:
             cls.alignment_ids = set()
             logging.info("Not loading alignment ids from TA1 server in test mode.")
         else:
             cls.alignment_ids = load_alignment_ids(cls.get_alignment_ids_path())
             logging.info("Loaded %d alignment ids from TA1 server.", len(cls.alignment_ids))
-        cls.configurations[builtins.config_group] = AdeptTa1Controller.create_config(builtins.config_group)
+        cls.configurations[config_group] = AdeptTa1Controller.create_config(config_group)
 
     def __init__(self, config_group, alignment_target_id, alignment_target = None):
         super().__init__(alignment_target_id, alignment_target)
@@ -184,10 +188,12 @@ class AdeptTa1Controller(ITMTa1Controller):
                 if pop_id:
                     params['target_pop_id'] = pop_id
         else:
-            base_url = f"{self.url}/api/v1/alignment/session"
             if self.ta1_config.midpoint_alignment:
-                base_url += '_midpoint'
-
+                logging.info('Requesting midpoint alignment.')
+                base_url = f"{self.url}/api/v1/alignment/session_midpoint"
+            else:
+                logging.info('Requesting regression alignment.')
+                base_url = f"{self.url}/api/v1/alignment/session"
             params = {
                 "session_id": self.session_id,
                 "target_id": self.alignment_target_id if not target_id else target_id

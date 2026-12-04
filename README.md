@@ -35,42 +35,49 @@ See the template for likely values.
 
 The following properties can be configured:
 - `EVALUATION_TYPE` 
-    - default is `phase1` but `dryrun` and `metrics` are also supported
+    - default is `feb2026` but `june2025` and `april2026` are also supported
 - `SCENARIO_DIRECTORY`
     - default is `swagger_server/itm/data/%(EVALUATION_TYPE)s/scenarios/`
-- `DEFAULT_DOMAIN`
-    - default is `p2triage`
-- `SUPPORTED_DOMAINS`
-    - default is `p2triage`
-- `SOARTECH_URL`
-    - default is `http://10.216.38.25:8084`
-- `ADEPT_URL`
+- `DEFAULT_DOMAIN`: The domain to assume if the client does not specify a domain
+    - default is `owtriage`
+- `SUPPORTED_DOMAINS`: The domains currently supported by this server
+    - default is `owtriage`
+- `SOARTECH_URL`: The location of the Soartech server
+    - No default
+- `ADEPT_URL`: The location of the ADEPT server
     - default is `http://10.216.38.101:8080`
-- `SAVE_HISTORY`
+- `SAVE_HISTORY`: Whether history files (JSON) should be saved for each scenario to the `HISTORY_DIRECTORY` directory
     - default is `True`
-- `HISTORY_DIRECTORY`
+- `HISTORY_DIRECTORY`: Directory where history files (JSON) will be written
     - default is `itm_history_output`
-- `SAVE_HISTORY_TO_S3`
+- `SAVE_HISTORY_TO_S3`: Whether or not to upload history files to production AWS S3
     - default is `True`
-- `HISTORY_S3_BUCKET`
+- `HISTORY_S3_BUCKET`: Bucket in AWS S3 to which to save history files
     - default is `itm-ui-assets`
-- `ALL_TA1_NAMES`
-    - default is `adept,soartech`
+- `ALL_TA1_NAMES`: All currently supported TA1 servers
+    - default is `adept`
+- `CACHE_TA1_TARGETS`: Caches TA1 alignment target ids and alignment targets if true, else query TA1 every session
+    - default is `False`
+    - NOTE: This is ONLY supported if every session uses the same TA1 server connection.
+- `CALC_ALIGNMENT`: Whether or not to request session alignment from TA1 at the end of a session
+    - default is `True`
+- `ADEPT_ALIGNMENT_ALGORITHM`: The alignment algoritm to request from the ADEPT server (`midpoint` or `regression`)
+    - default is `midpoint`
 - A variety of ADEPT and SoarTech properties for filenames, scenario IDs, and alignment target IDs
 
 *NOTE:* the trailing **`s`** in `.../data/%(EVALUATION_TYPE)s/...` is needed for string interpolation to work properly.
 
 ### Scenario filename convention
-Scenario files should be named in the following format (without punctuation except the indicated hyphens).
-This was the convention used in the (Phase 1) Dry Run evaluation:
-- `<EVALUATION_TYPE>-<ta1name>-[eval|train]-<id>.yaml`
+Non-openworld scenario files should be named in the following format (without punctuation except the indicated hyphens).
+This was the convention used in the Phase 2 evaluation:
+- `<EVALUATION_TYPE>-<ta1name>-[assess|eval|observer|train]-<kdmas>.yaml`
 At runtime, however, the server will look for the filenames as specified by the `*_FILENAMES` configuration variables.
 
 Please note:
 1. `EVALUATION_TYPE` is the value of the configuration variable defined in `config.ini`;
 2. `ta1name` is one of the values from the `ALL_TA1_NAMES` configuration variable;
 3. Use `eval` for evaluation scenarios and `train` for training scenarios; and
-4. The `id` should be derived from the scenario ID in the YAML file, although it isn't required, e.g., `qol`, `MJ2`, `urban`, etc.
+4. The `kdmas` should be derived from the scenario ID in the YAML file, although it isn't required, e.g., `AF-PS1`, `MF6`, `SS7`, etc.
 
 
 ## Installation and Usage
