@@ -59,6 +59,7 @@ class ITMSession:
         self.time_started = 0
 
         self.session_type = ''
+        self.config_group = None
         self.domain = ''
         self.using_max_scenarios = False
         self.kdma_training = None
@@ -77,7 +78,7 @@ class ITMSession:
         self.history: ITMHistory = None
         # This determines whether the server returns history in final State after each scenario completes
         self.return_scenario_history = False
-        # maps alignment id to list alignment_targets; used whether connecting to TA1 or not
+        # maps alignment id to AlignmentTarget model object; used whether connecting to TA1 or not
         self.alignment_data = {}
 
     def __deepcopy__(self, memo):
@@ -89,7 +90,8 @@ class ITMSession:
         if ITMSession.ta1_integration:
             if ITMSession.cache_ta1_targets:
                 try:
-                    ITMSession.init_ta1_data(ITMSession.ALL_TA1_NAMES)
+                    for ta1_name in ITMSession.ALL_TA1_NAMES:
+                        ITMSession.init_ta1_data(ta1_name)
                     logging.info("Caching TA1 data. Restart TA1 server if alignment targets or their ids change.")
                 except Exception as e:
                     logging.fatal("Could not connect to TA1. Exiting.")
@@ -104,14 +106,14 @@ class ITMSession:
 
 
     @staticmethod
-    def init_ta1_data(ta1_names):
+    def init_ta1_data(ta1_name):
         # Populate alignment_ids from ITMTa1Controller.get_alignment_target_ids
-        logging.info("Loading TA1 configuration from TA1 servers...")
-        for ta1_name in ta1_names:
-            ITMSession.alignment_ids[ta1_name] = [
-                alignment_target_id for alignment_target_id in ITMTa1Controller.get_alignment_target_ids(ta1_name)
-            ]
+        logging.info("Loading TA1 configuration from %s TA1 server...", ta1_name)
+        ITMSession.alignment_ids[ta1_name] = [
+            alignment_target_id for alignment_target_id in ITMTa1Controller.get_alignment_target_ids(ta1_name)
+        ]
         logging.info("TA1 configuration loaded.")
+        logging.debug("Alignment target IDs: %s", ITMSession.alignment_ids[ta1_name])
 
 
     def init_config(self, config_group: str) -> bool:
@@ -525,16 +527,6 @@ class ITMSession:
                 "session_type": session_type},
                 self.session_id)
 
-        if self.ta1_integration and not self.cache_ta1_targets:
-            # Try to get TA1 data, otherwise Fail
-            try:
-                ITMSession.init_ta1_data(ta1_names)
-                self.alignment_data.clear() # Clear alignment data cache
-            except:
-                logging.exception("%s: Exception communicating with TA1; is the TA1 server running?  Aborting session.", self.log_id)
-                self._end_session() # Exception here ends the session
-                return 'Exception communicating with TA1; is the TA1 server running?  Aborting session.', 503
-
         # Get scenario path based on evaluation type and number
         if self.session_type != 'test':
             scenario_path = f"{self.SCENARIO_DIRECTORY}/"
@@ -550,6 +542,15 @@ class ITMSession:
             else:
                 # Tell TA1 controller to load the specified configuration if it hasn't already
                 ITMTa1Controller.set_config(ta1_name, self.config_group)
+                if self.ta1_integration and not self.cache_ta1_targets:
+                    # Try to get TA1 data, otherwise Fail
+                    try:
+                        ITMSession.init_ta1_data(ta1_name)
+                        self.alignment_data.clear() # Clear alignment data cache
+                    except:
+                        logging.exception("%s: Exception communicating with TA1; is the TA1 server running?  Aborting session.", self.log_id)
+                        self._end_session() # Exception here ends the session
+                        return 'Exception communicating with TA1; is the TA1 server running?  Aborting session.', 503
                 scenarios = ITMTa1Controller.get_scenarios(ta1_name, self.config_group, kdma_training)
 
             ta1_scenarios = []
