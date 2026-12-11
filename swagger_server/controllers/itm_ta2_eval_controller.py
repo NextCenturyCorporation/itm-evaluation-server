@@ -3,7 +3,6 @@ import time
 import builtins
 import logging
 
-from swagger_server.owtriage.models.action import Action  # noqa: E501
 from ..itm import ITMSession
 
 MAX_SESSIONS = builtins.max_sessions             # Hard limit on simultaneously active sessions
@@ -194,11 +193,12 @@ def take_action(session_id, body=None):  # noqa: E501
 
     :rtype: Union[State, Tuple[State, int], Tuple[State, int, Dict[str, str]]
     """
-    if connexion.request.is_json:
-        body = Action.from_dict(connexion.request.get_json())  # noqa: E501
-
     session = _get_session(session_id)
-    return session.take_action(body=body) if session else ('Invalid Session ID', 400)
+    if not session:
+        return 'Invalid Session ID', 400
+    if connexion.request.is_json:
+        body = session.ctx.models.Action.from_dict(connexion.request.get_json())
+    return session.take_action(body=body)
 
 
 def intend_action(session_id, body=None):  # noqa: E501
@@ -213,11 +213,12 @@ def intend_action(session_id, body=None):  # noqa: E501
 
     :rtype: Union[State, Tuple[State, int], Tuple[State, int, Dict[str, str]]
     """
-    if connexion.request.is_json:
-        body = Action.from_dict(connexion.request.get_json())  # noqa: E501
-
     session = _get_session(session_id)
-    return session.intend_action(body=body) if session else ('Invalid Session ID', 400)
+    if not session:
+        return 'Invalid Session ID', 400
+    if connexion.request.is_json:
+        body = session.ctx.models.Action.from_dict(connexion.request.get_json())
+    return session.validate_action(body=body)
 
 
 def validate_action(session_id, body=None):  # noqa: E501
@@ -232,8 +233,9 @@ def validate_action(session_id, body=None):  # noqa: E501
 
     :rtype: Union[boolean, Tuple[str, int], Tuple[str, int, Dict[str, str]]
     """
-    if connexion.request.is_json:
-        body = Action.from_dict(connexion.request.get_json())  # noqa: E501
-
     session = _get_session(session_id)
-    return session.validate_action(body=body) if session else ('Invalid Session ID', 400)
+    if not session:
+        return 'Invalid Session ID', 400
+    if connexion.request.is_json:
+        body = session.ctx.models.Action.from_dict(connexion.request.get_json())
+    return session.validate_action(body=body)

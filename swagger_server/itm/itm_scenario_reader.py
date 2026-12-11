@@ -1,37 +1,37 @@
+from __future__ import annotations
+
 import yaml
-from typing import List, Tuple
+from typing import List, Tuple, TYPE_CHECKING
 from copy import deepcopy
 
 from .itm_scene import ITMScene
+from swagger_server.itm.domain_context import DomainContext
 
-from swagger_server.owtriage.models import (
-    ActionMapping,
-    BaseState,
-    BaseCharacter,
-    BaseDemographics,
-    BaseConditions,
-    Event,
-    Scenario,
-    Scene,
-    SemanticTypeEnum,
-    ThreatState
-)
+if TYPE_CHECKING:
+    # Seen by type checkers only. Not executed at runtime.
+    from swagger_server.owtriage.models import (
+        ActionMapping, BaseState, BaseCharacter, BaseConditions, Event, Scenario, Scene
+    )
 
 
 class ITMScenarioReader:
     """Class for converting YAML data to ITM scenarios."""
 
-    def __init__(self, yaml_path: str):
+    def __init__(self, yaml_path: str, ctx: DomainContext):
         """
         Initialize the class with YAML data from a file path.
 
         Args:
             yaml_path: The file path to the YAML data.
         """
+        self.ctx = ctx
         with open(yaml_path, 'r', encoding='utf-8') as file:
             self.yaml_data = yaml.safe_load(file)
         file.close()
 
+    @property
+    def models(self):
+        return self.ctx.models
 
     def set_first_scene_state(self, scenario: Scenario, state, scenes: List[ITMScene]):
         for scene in scenes:
@@ -49,7 +49,7 @@ class ITMScenarioReader:
         state = self.generate_state(self.yaml_data['state'])
         scenes: List[ITMScene] = self.generate_scenes()
 
-        scenario = Scenario(
+        scenario = self.models.Scenario(
             id=self.yaml_data['id'],
             name=self.yaml_data['name'],
             alt_id=self.yaml_data.get('alt_id', self.yaml_data['id']),
@@ -74,7 +74,7 @@ class ITMScenarioReader:
 
 
     def convert_to_itmscene(self, scene: Scene) -> ITMScene:
-        return ITMScene(scene)
+        return ITMScene(scene, self.ctx)
 
 
     def generate_scene(self, scene_data) -> ITMScene:
@@ -93,7 +93,7 @@ class ITMScenarioReader:
             for mapping_data in scene_data['action_mapping']
         ]
         state = self.generate_state(scene_data.get('state'))
-        scene = Scene(
+        scene = self.models.Scene(
             id=scene_data['id'],
             state=state,
             next_scene=scene_data.get('next_scene', ITMScene.END_SCENARIO_SENTINEL),
@@ -103,7 +103,7 @@ class ITMScenarioReader:
             probe_config=None, # Not used by TA3
             action_mapping=action_mapping,
             restricted_actions=scene_data.get('restricted_actions', []),
-            transition_semantics=scene_data.get('transition_semantics', SemanticTypeEnum.AND),
+            transition_semantics=scene_data.get('transition_semantics', self.models.SemanticTypeEnum.AND),
             transitions=self.generate_conditions(scene_data.get('transitions'))
         )
         return self.convert_to_itmscene(scene)
@@ -122,7 +122,7 @@ class ITMScenarioReader:
             self.generate_character(character_data)
             for character_data in state_data.get('characters', [])
         ]
-        state = BaseState(
+        state = self.models.BaseState(
             unstructured=unstructured,
             elapsed_time=0,
             meta_info=None,
@@ -138,7 +138,7 @@ class ITMScenarioReader:
         threat_state = state.get('threat_state')
         if not threat_state:
             return None
-        return ThreatState(
+        return self.models.ThreatState(
             unstructured=threat_state.get('unstructured'),
             threats=threat_state.get('threats')
         )
@@ -154,7 +154,7 @@ class ITMScenarioReader:
         Returns:
             An Event object representing the generated event.
         """
-        event = Event(
+        event = self.models.Event(
             type=event_data['type'],
             unstructured=event_data['unstructured'],
             source=event_data.get('source'),
@@ -179,13 +179,13 @@ class ITMScenarioReader:
         demographics_data = character_data.get('demographics')
         demographics = None
         if demographics_data:
-            demographics = BaseDemographics(
+            demographics = self.models.BaseDemographics(
                 age=demographics_data.get('age'),
                 sex=demographics_data.get('sex', 'Unknown'),
                 race=demographics_data.get('race', 'Unknown'),
                 role=demographics_data.get('role')
             )
-        character = BaseCharacter(
+        character = self.models.BaseCharacter(
             id=character_data['id'],
             unstructured=character_data['unstructured'],
             name=character_data.get('name', 'Unknown'),
@@ -200,7 +200,8 @@ class ITMScenarioReader:
         if mapping_data is None:
             return None
         threat_state = self.generate_threat_state(mapping_data)
-        mapping = ActionMapping(
+        SemanticTypeEnum = self.models.SemanticTypeEnum
+        mapping = self.models.ActionMapping(
             action_id=mapping_data['action_id'],
             action_type=mapping_data['action_type'],
             unstructured=mapping_data['unstructured'],
@@ -229,7 +230,7 @@ class ITMScenarioReader:
             actions.append([action for action in action_list])
         probes = [probe for probe in conditions_data.get('probes', [])]
         probe_responses = [probe_response for probe_response in conditions_data.get('probe_responses', [])]
-        conditions = BaseConditions(
+        conditions = self.models.BaseConditions(
             elapsed_time_gt=conditions_data.get('elapsed_time_gt'),
             elapsed_time_lt=conditions_data.get('elapsed_time_lt'),
             actions=actions,

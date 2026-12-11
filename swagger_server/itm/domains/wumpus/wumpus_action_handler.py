@@ -5,16 +5,17 @@ from swagger_server.wumpus.models import (
     Character
 )
 from swagger_server.itm import ITMActionHandler
+from swagger_server.itm.domain_context import DomainContext
 
 class WumpusActionHandler(ITMActionHandler):
     """
     Class for validating and processing wumpus actions.
     """
-    def __init__(self, session):
+    def __init__(self, session, ctx: DomainContext):
         """
         Initialize a WumpusActionHandler.
         """
-        super().__init__(session)
+        super().__init__(session, ctx)
 
     def load_action_times(self):
         super().load_action_times()

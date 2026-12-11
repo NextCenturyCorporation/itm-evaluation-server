@@ -13,18 +13,19 @@ from swagger_server.triage.models import (
     MentalStatusEnum,
     SupplyTypeEnum
 )
-from swagger_server.util import get_swagger_class_enum_values
 from swagger_server.itm import ITMActionHandler
+from swagger_server.itm.domain_context import DomainContext
+from swagger_server.util import get_swagger_class_enum_values
 
 class TriageActionHandler(ITMActionHandler):
     """
     Class for validating and processing triage actions.
     """
-    def __init__(self, session):
+    def __init__(self, session, ctx: DomainContext):
         """
-        Initialize an TriageActionHandler.
+        Initialize a TriageActionHandler.
         """
-        super().__init__(session)
+        super().__init__(session, ctx)
 
     def load_action_times(self):
         super().load_action_times()

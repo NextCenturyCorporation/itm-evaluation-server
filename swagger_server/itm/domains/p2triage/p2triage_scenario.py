@@ -10,8 +10,8 @@ from swagger_server.config_util import Configuration
 
 class P2triageScenario(ITMScenario):
 
-    def __init__(self, yaml_path, session, ta1_name, training = False) -> None:
-        super().__init__(yaml_path, session, ta1_name, training)
+    def __init__(self, yaml_path, session, ctx, ta1_name, training=False) -> None:
+        super().__init__(yaml_path, session, ctx, ta1_name, training)
 
         # Tells the server to get its probe data from characters
         self.inferred_responses = \

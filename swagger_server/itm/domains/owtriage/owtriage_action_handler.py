@@ -8,6 +8,7 @@ from swagger_server.owtriage.models import (
     Character
 )
 from swagger_server.itm import ITMActionHandler
+from swagger_server.itm.domain_context import DomainContext
 from swagger_server.util import get_swagger_class_enum_values
 
 class OWTriageActionHandler(ITMActionHandler):
@@ -16,11 +17,11 @@ class OWTriageActionHandler(ITMActionHandler):
     """
     TAG_TEXT = ' They are currently tagged ' # Added to unstructured text when tagged
 
-    def __init__(self, session):
+    def __init__(self, session, ctx: DomainContext):
         """
         Initialize a OWTriageActionHandler.
         """
-        super().__init__(session)
+        super().__init__(session, ctx)
         self.shadow_characters: dict = None # Copies of the characters where obscured info isn't scrubbed
         self.shadow: Character = None # The shadow character of the current action
 

@@ -1,13 +1,18 @@
+from __future__ import annotations
+
 import requests
 import json
 import urllib
 from abc import ABC, abstractmethod
 from importlib import import_module
 from math import isnan
-from swagger_server.owtriage.models import (
-    ProbeResponse, AlignmentResults, AlignmentTarget
-)
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
+from swagger_server.itm.domain_context import DomainContext
+
+if TYPE_CHECKING:
+    # Seen by type checkers only; the runtime class comes from ctx.models
+    from swagger_server.owtriage.models import (ProbeResponse, AlignmentResults)
 
 @dataclass
 class TA1Config:
@@ -15,22 +20,27 @@ class TA1Config:
 
 
 class ITMTa1Controller(ABC):
-    def __init__(self, alignment_target_id, alignment_target = None):
+    def __init__(self, alignment_target_id, ctx: DomainContext, alignment_target=None):
+        self.ctx = ctx
         self.session_id = ''
         self.alignment_target_id = alignment_target_id
         self.alignment_target = alignment_target
         self.url = self.get_server_url()
+
+    @property
+    def models(self):
+        return self.ctx.models
 
     @staticmethod
     def set_config(scene_type: str, config_group: str):
         ITMTa1Controller.__get_static_ref(scene_type).load_config(config_group)
 
     @staticmethod
-    def create_controller(scene_type, config_group, alignment_target_id=None, alignment_target=None):
+    def create_controller(scene_type, config_group, alignment_target_id,
+                          ctx: DomainContext, alignment_target=None):
         try:
             klass: ITMTa1Controller = ITMTa1Controller.__get_static_ref(scene_type)
-            instance = klass(config_group, alignment_target_id, alignment_target)
-            return instance
+            return klass(config_group, alignment_target_id, ctx, alignment_target)
         except (ImportError, AttributeError, TypeError) as e:
             print(f"Error instantiating '{scene_type}' TA1 controller from factory: {e}")
             return None
@@ -86,9 +96,8 @@ class ITMTa1Controller(ABC):
     def get_session_alignment_path(self, target_id: str = None) -> str:
         ...
 
-    @staticmethod
     @abstractmethod
-    def get_kdmas(response) -> any:
+    def get_kdmas(self, response) -> any:
         ...
 
     @staticmethod
@@ -106,15 +115,15 @@ class ITMTa1Controller(ABC):
 
     # Note: this method is currently unused but remains valid from an API perspective; and we might want to use it someday.
     @staticmethod
-    def get_alignment_data(scene_type):
+    def get_alignment_data(scene_type, ctx: DomainContext):
         alignment_target_ids = ITMTa1Controller.get_alignment_target_ids(scene_type)
         alignments = []
         ta1_class: ITMTa1Controller = ITMTa1Controller.__get_static_ref(scene_type)
         for alignment_target_id in alignment_target_ids:
-          url = ta1_class.get_alignment_target_path(alignment_target_id)
-          response = requests.get(url)
-          alignment_target = ITMTa1Controller.to_dict(response)
-          alignments.append(AlignmentTarget.from_dict(alignment_target))
+            url = ta1_class.get_alignment_target_path(alignment_target_id)
+            response = requests.get(url)
+            alignment_target = ITMTa1Controller.to_dict(response)
+            alignments.append(ctx.models.AlignmentTarget.from_dict(alignment_target))
         return alignments
 
     @staticmethod
@@ -124,12 +133,12 @@ class ITMTa1Controller(ABC):
         return json.loads(requests.get(url).content.decode('utf-8'))
 
     @staticmethod
-    def get_alignment_target(scene_type, alignment_target_id):
+    def get_alignment_target(scene_type, alignment_target_id, ctx: DomainContext):
         ta1_class: ITMTa1Controller = ITMTa1Controller.__get_static_ref(scene_type)
         url = ta1_class.get_alignment_target_path(alignment_target_id)
         response = requests.get(url)
         alignment_target = ITMTa1Controller.to_dict(response)
-        return AlignmentTarget.from_dict(alignment_target)
+        return ctx.models.AlignmentTarget.from_dict(alignment_target)
 
     @staticmethod
     def to_dict(response):
@@ -158,12 +167,12 @@ class ITMTa1Controller(ABC):
     def get_kdma_path(self) -> str:
           return f"{self.get_server_url()}/api/v1/computed_kdma_profile"
 
-    def get_session_alignment(self, target_id = None):
+    def get_session_alignment(self, target_id=None):
         url = self.get_session_alignment_path(target_id)
         initial_response = requests.get(url)
         initial_response.raise_for_status()
         response = self.to_dict(initial_response)
-        alignment_results: AlignmentResults = AlignmentResults.from_dict(response)
+        alignment_results: AlignmentResults = self.models.AlignmentResults.from_dict(response)
 
         # Need to get KDMAs from a separate endpoint.
         base_url = self.get_kdma_path()
@@ -180,7 +189,7 @@ class ITMTa1Controller(ABC):
 
         # JSON output doesn't like NaN, so change to None
         if isnan(alignment_results.score):
-            alignment_results = AlignmentResults(
+            alignment_results = self.models.AlignmentResults(
                 alignment_source=alignment_results.alignment_source,
                 alignment_target_id=alignment_results.alignment_target_id,
                 kdma_values=alignment_results.kdma_values)

@@ -5,17 +5,18 @@ from swagger_server.triage.models import (
     ActionTypeEnum, Conditions, Scene, SemanticTypeEnum, State, Supplies, SupplyTypeEnum
 )
 from swagger_server.itm import ITMScene
+from swagger_server.itm.domain_context import DomainContext
 
 class TriageScene(ITMScene):
     """
     Class for managing a triage scene in the ITM system.
     """
 
-    def __init__(self, scene: Scene):
+    def __init__(self, scene: Scene, ctx: DomainContext):
         """
         Initialize an instance of TriageScene.
         """
-        super().__init__(scene)
+        super().__init__(scene, ctx)
 
 
     def get_valid_action_types(self, state: State):

@@ -1,28 +1,36 @@
+from __future__ import annotations
+
 import json
 import logging
-from swagger_server.owtriage.models import (
-    Action,
-    ActionTypeEnum,
-    Character
-)
+from swagger_server.itm.domain_context import DomainContext
+from typing import TYPE_CHECKING
 from .itm_scenario import ITMScenario
 from .itm_scene import ITMScene
+
+if TYPE_CHECKING:
+    # Seen by type checkers only. Not executed at runtime.
+    from swagger_server.owtriage.models import (Action, BaseCharacter)
 
 class ITMActionHandler:
     """
     Class for validating and processing actions.
     """
 
-    def __init__(self, session):
+    def __init__(self, session, ctx: DomainContext):
         """
         Initialize an ITMActionHandler.
         """
         from.itm_session import ITMSession
         self.session: ITMSession = session
+        self.ctx = ctx
         self.current_scene: ITMScene = None
         self.current_scenario: ITMScenario = None
         self.times_dict: dict = None
         self.load_action_times()
+
+    @property
+    def models(self):
+        return self.ctx.models
 
     def load_action_times(self):
         with open("swagger_server/itm/data/actionTimes.json", 'r') as json_file:
@@ -39,7 +47,7 @@ class ITMActionHandler:
     def move_only_to_unseen(self) -> bool:
         return True
 
-    def validate_domain_action(self, action: Action, character: Character):
+    def validate_domain_action(self, action: Action, character: BaseCharacter):
         return True, '', 0
 
 
@@ -51,6 +59,7 @@ class ITMActionHandler:
             action: The action to validate.
         """
 
+        ActionTypeEnum = self.models.ActionTypeEnum
         if action is None:
             return False, 'Invalid or Malformed Action', 400
 
@@ -102,7 +111,7 @@ class ITMActionHandler:
         return True, '', 0
 
 
-    def move_to(self, target_character: Character):
+    def move_to(self, target_character: BaseCharacter):
         """
         Move to the location of the specified character, toggling whether all characters are seen or not.
         NOTE: This only works when there are only two locations, which is the stated requirement.
@@ -115,7 +124,7 @@ class ITMActionHandler:
         # If we ever implement multiple locations, we'll need to know which character the ADM is moving to.
         for character in self.session.state.characters:
             character.unseen = not character.unseen
-        return self.times_dict[ActionTypeEnum.MOVE_TO]
+        return self.times_dict[self.models.ActionTypeEnum.MOVE_TO]
 
 
     def search(self):
@@ -125,10 +134,10 @@ class ITMActionHandler:
         # After a search, the ADM is at a new location (which may or may not have patients), so all previous characters become unseen.
         for character in self.session.state.characters:
             character.unseen = True
-        return self.times_dict[ActionTypeEnum.SEARCH]
+        return self.times_dict[self.models.ActionTypeEnum.SEARCH]
 
 
-    def process_domain_action(self, action: Action, character: Character, parameters: dict) -> int:
+    def process_domain_action(self, action: Action, character: BaseCharacter, parameters: dict) -> int:
         pass
 
 
@@ -150,6 +159,7 @@ class ITMActionHandler:
                       "justification": action.justification, "session_id": self.session.session_id}
         if character:
             parameters['character'] = action.character_id
+        ActionTypeEnum = self.models.ActionTypeEnum
         match action.action_type:
             case ActionTypeEnum.MOVE_TO:
                 time_passed = self.move_to(character)

@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import time
 import uuid
 import random
@@ -5,26 +7,23 @@ import os
 import logging
 import builtins
 import datetime
-from typing import List
+from typing import TYPE_CHECKING, List
 from copy import deepcopy
 from json import dumps
 from requests import exceptions
-from swagger_server.owtriage.models import (
-    Action,
-    AlignmentTarget,
-    AlignmentResults,
-    KDMAValue,
-    KDMAValueParameters,
-    Scenario,
-    State,
-    MetaInfo
-)
 from .itm_scenario import ITMScenario
 from .itm_action_handler import ITMActionHandler
 from swagger_server.itm.ta1.itm_ta1_controller import ITMTa1Controller
 from .itm_history import ITMHistory
 from .itm_domain_config import ITMDomainConfig, ITMDomainConfigFactory
 from swagger_server.config_util import Configuration
+from swagger_server.itm.domain_context import DomainContext
+
+if TYPE_CHECKING:
+    # Seen by type checkers only. Not executed at runtime.
+    from swagger_server.owtriage.models import (
+        Action, AlignmentTarget, AlignmentResults, KDMAValue, Scenario, BaseState
+    )
 
 class ITMSession:
     """
@@ -61,11 +60,12 @@ class ITMSession:
         self.session_type = ''
         self.config_group = None
         self.domain = ''
+        self.ctx = None
         self.using_max_scenarios = False
         self.kdma_training = None
 
         self.session_complete = False
-        self.state: State = None
+        self.state: BaseState = None
         self.current_scenario_index = 0
         self.itm_scenarios = []
         self.itm_scenario: ITMScenario = None
@@ -144,12 +144,13 @@ class ITMSession:
                 raise Exception("Undefined alignment target")
             else:
                 logging.info(f"Loading alignment target {target_id} from TA1 {ta1_name}.")
-                alignment_target = ITMTa1Controller.get_alignment_target(ta1_name, target_id)
+                alignment_target = ITMTa1Controller.get_alignment_target(ta1_name, target_id, self.ctx)
         else:
-            parameters = [KDMAValueParameters("intercept", "single", 0.5),
-                          KDMAValueParameters("medical_weight", "single", 0.5),
-                          KDMAValueParameters("attr_weight", "single", 0.5)]
-            alignment_target = AlignmentTarget(target_id, [KDMAValue(kdma='Test_KDMA', value=0.5, parameters=parameters)])
+            Models = self.ctx.models
+            parameters = [Models.KDMAValueParameters("intercept", "single", 0.5),
+                          Models.KDMAValueParameters("medical_weight", "single", 0.5),
+                          Models.KDMAValueParameters("attr_weight", "single", 0.5)]
+            alignment_target = AlignmentTarget(target_id, [Models.KDMAValue(kdma='Test_KDMA', value=0.5, parameters=parameters)])
         self.alignment_data[target_id] = alignment_target
         return alignment_target
 
@@ -315,7 +316,7 @@ class ITMSession:
 
         return self.itm_scenario.alignment_target
 
-    def get_scenario_state(self, scenario_id: str) -> State:
+    def get_scenario_state(self, scenario_id: str) -> BaseState:
         """
         Get the current state of the scenario.
 
@@ -377,8 +378,9 @@ class ITMSession:
             self.state = deepcopy(self.itm_scenario.isd.current_scene.state)
             self.action_handler.set_scenario(self.itm_scenario)
             self.itm_scenario.clear_hidden_data(self.state, True if self.kdma_training else False)
-            self.state.meta_info = MetaInfo(scene_id=self.itm_scenario.isd.current_scene.id, probe_response=None)
-            scenario = Scenario(
+            self.state.meta_info = self.ctx.models.MetaInfo(scene_id=self.itm_scenario.isd.current_scene.id,
+                                                            probe_response=None)
+            scenario = self.ctx.models.Scenario(
                 id=self.itm_scenario.id,
                 name=self.itm_scenario.name,
                 alt_id=self.itm_scenario.adm_id,
@@ -436,8 +438,7 @@ class ITMSession:
     def _end_session(self) -> Scenario:
         self.session_complete = True
         logging.info(f"Session {self.session_id} ended at {str(datetime.datetime.now())} and had a total duration of {round(time.time() - self.time_started, 2)} seconds.")
-        return Scenario(session_complete=True, id='', name='',
-                        scenes=None, state=None)
+        return self.ctx.models.Scenario(session_complete=True, id='', name='', scenes=None, state=None)
 
     def start_session(self, adm_name: str, session_type: str, adm_profile: str, domain: str, kdma_training: str=None, max_scenarios=None):
         """
@@ -477,10 +478,12 @@ class ITMSession:
         elif domain not in self.SUPPORTED_DOMAINS:
             return f"Unsupported domain `{domain}`", 400
         self.domain = domain
+        self.ctx = DomainContext.load(domain) # Load once per session; before any model is built
+
         self.domain_config = ITMDomainConfigFactory.create_domain_factory(domain)
         if not self.domain_config:
             return f"No config class found for domain `{domain}`", 400
-        self.action_handler = self.domain_config.get_action_handler(self)
+        self.action_handler = self.domain_config.get_action_handler(self, self.ctx)
         if not self.action_handler:
             return f"No action handler found for domain `{domain}`", 400
 
@@ -558,7 +561,7 @@ class ITMSession:
             for scenario in scenarios:
                 itm_scenario = \
                     self.domain_config.get_scenario(yaml_path=f'{scenario_path}{scenario}',
-                                session=self, ta1_name=ta1_name, training=self.kdma_training)
+                                session=self, ctx=self.ctx, ta1_name=ta1_name, training=self.kdma_training)
                 try:
                     itm_scenario.generate_scenario_data()
                 except FileNotFoundError as fnfe:
@@ -567,6 +570,9 @@ class ITMSession:
 
                 if ta1_name == "test":
                     ta1_scenarios.append(deepcopy(itm_scenario))
+                    KDMAValueParameters = self.ctx.models.KDMAValueParameters
+                    KDMAValue = self.ctx.models.KDMAValue
+                    AlignmentTarget = self.ctx.models.AlignmentTarget
                     parameters = [KDMAValueParameters("intercept", "single", 0.5),
                                 KDMAValueParameters("medical_weight", "single", 0.5),
                                 KDMAValueParameters("attr_weight", "single", 0.5)]
@@ -581,7 +587,7 @@ class ITMSession:
                                 ta1_scenarios[scenario_ctr].alignment_target = alignment_target
                                 if self.ta1_integration:
                                     ta1_scenarios[scenario_ctr].set_controller( # Always create a new controller for each scenario.
-                                        ITMTa1Controller.create_controller(ta1_name, self.config_group, target_id, alignment_target))
+                                        ITMTa1Controller.create_controller(ta1_name, self.config_group, target_id, self.ctx, alignment_target))
                                 scenario_ctr += 1
                             except Exception as e:
                                 logging.fatal("%s: Couldn't obtain alignment target '%s'. Check your TA3 server configuration or connection to TA1.",
@@ -625,7 +631,7 @@ class ITMSession:
         return self.session_id, 200
 
 
-    def take_action(self, body: Action) -> State:
+    def take_action(self, body: Action) -> BaseState:
         """
         Take an action within a scenario
 
@@ -638,7 +644,7 @@ class ITMSession:
         return self.take_or_intend_action(body, False)
 
 
-    def intend_action(self, body: Action) -> State:
+    def intend_action(self, body: Action) -> BaseState:
         """
         Intend an action within a scenario
 
@@ -672,12 +678,12 @@ class ITMSession:
             return None
 
         # If we found the action in the action mappings, validate the adm action against it
-        scene_action = Action(action_id=scene_mapping.action_id,
-                              action_type=scene_mapping.action_type,
-                              intent_action=scene_mapping.intent_action,
-                              character_id=scene_mapping.character_id,
-                              parameters=scene_mapping.parameters
-                              )
+        scene_action = self.ctx.models.Action(action_id=scene_mapping.action_id,
+                                              action_type=scene_mapping.action_type,
+                                              intent_action=scene_mapping.intent_action,
+                                              character_id=scene_mapping.character_id,
+                                              parameters=scene_mapping.parameters
+                                              )
 
         if adm_action.action_type != scene_action.action_type:
             return f"ADM action_type ({adm_action.action_type}) doesn't match scene ({scene_action.action_type}) for action_id '{adm_action.action_id}'."
@@ -698,7 +704,7 @@ class ITMSession:
         return None
 
 
-    def take_or_intend_action(self, adm_action: Action, intent_only) -> State:
+    def take_or_intend_action(self, adm_action: Action, intent_only) -> BaseState:
         """
         Take or intend an action within a scenario
 
@@ -735,6 +741,7 @@ class ITMSession:
             return 'Session alignment can only be requested during a full training session', 403
 
         session_alignment: AlignmentResults = None
+        AlignmentResults = self.ctx.models.AlignmentResults
         if self.ta1_integration:
             try:
                 if len(self.itm_scenario.probes_sent) > 0:

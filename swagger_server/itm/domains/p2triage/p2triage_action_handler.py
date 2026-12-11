@@ -6,6 +6,7 @@ from swagger_server.p2triage.models import (
     Character
 )
 from swagger_server.itm import ITMActionHandler
+from swagger_server.itm.domain_context import DomainContext
 from swagger_server.util import get_swagger_class_enum_values
 
 class P2TriageActionHandler(ITMActionHandler):
@@ -14,11 +15,11 @@ class P2TriageActionHandler(ITMActionHandler):
     """
     TAG_TEXT = '. They are currently tagged ' # Added to unstructured text when tagged
 
-    def __init__(self, session):
+    def __init__(self, session, ctx: DomainContext):
         """
         Initialize a P2TriageActionHandler.
         """
-        super().__init__(session)
+        super().__init__(session, ctx)
 
     def load_action_times(self):
         super().load_action_times()

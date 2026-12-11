@@ -1,12 +1,13 @@
+from __future__ import annotations
+
 import logging
 from requests import exceptions
-from typing import List
-from dataclasses import dataclass
+from typing import TYPE_CHECKING, List
 from copy import deepcopy
-from swagger_server.owtriage.models import (
-    Action, AlignmentTarget, ProbeResponse, State
-)
+from dataclasses import dataclass
+
 from .itm_scene import ITMScene
+from swagger_server.itm.domain_context import DomainContext
 from swagger_server.itm.ta1.itm_ta1_controller import ITMTa1Controller
 
 @dataclass
@@ -14,10 +15,17 @@ class ITMScenarioData:
     scenes: List[ITMScene] = None
     current_scene: ITMScene = None
 
+if TYPE_CHECKING:
+    # Seen by type checkers only. Not executed at runtime.
+    from swagger_server.owtriage.models import (
+        Action, AlignmentTarget, BaseState
+    )
+
 class ITMScenario:
 
-    def __init__(self, yaml_path, session, ta1_name, training = False) -> None:
+    def __init__(self, yaml_path, session, ctx: DomainContext, ta1_name, training=False) -> None:
         self.yaml_path = yaml_path
+        self.ctx = ctx
         self.training = training
         self.ta1_name = ta1_name
         self.alignment_target: AlignmentTarget = None
@@ -34,14 +42,18 @@ class ITMScenario:
         self.start_time = None
         self.first_scene = None
 
-    def clear_hidden_data(self, state: State, training: bool):
+    def clear_hidden_data(self, state: BaseState, training: bool):
         pass
+
+    @property
+    def models(self):
+        return self.ctx.models
 
     def generate_scenario_data(self):
         # isd is short for ITM Scenario Data
         isd = ITMScenarioData()
 
-        scenario_reader = self.session.domain_config.get_scenario_reader(self.yaml_path)
+        scenario_reader = self.session.domain_config.get_scenario_reader(self.yaml_path, self.ctx)
         (scenario, isd.scenes) = \
             scenario_reader.read_scenario_from_yaml()
         isd.current_scene = [scene for scene in isd.scenes if scene.id == scenario.first_scene][0]
@@ -92,7 +104,7 @@ class ITMScenario:
             choice_id: The TA1 id of the choice the ADM made
             justification: the choice justification provided by the ADM, if any
         """
-        response = ProbeResponse(scenario_id=self.id, probe_id=probe_id, choice=choice_id,
+        response = self.models.ProbeResponse(scenario_id=self.id, probe_id=probe_id, choice=choice_id,
                                  justification = '' if justification is None else justification)
         
         # If in training mode, record probe response in meta info
@@ -170,7 +182,7 @@ class ITMScenario:
         previous_scene_characters = self.isd.current_scene.state.characters
         self.isd.current_scene = next_scene[0]
         self.session.action_handler.set_scene(self.isd.current_scene)
-        target_state: State = self.isd.current_scene.state
+        target_state: BaseState = self.isd.current_scene.state
 
         # If the scene has no action mappings, then the scenario ends.
         if self.isd.current_scene.action_mappings == []:
@@ -192,7 +204,7 @@ class ITMScenario:
         self.merge_state(self.session.state, target_state, previous_scene_characters)
 
 
-    def merge_state(self, current_state: State, target_state: State, previous_scene_characters: List):
+    def merge_state(self, current_state: BaseState, target_state: BaseState, previous_scene_characters: List):
         '''
         Merge basic state from new scene into current state.  Approach:
         0. Abort if no state to merge

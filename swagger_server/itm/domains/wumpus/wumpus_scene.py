@@ -2,17 +2,18 @@ from swagger_server.wumpus.models import (
     Conditions, Scene, SemanticTypeEnum, State
 )
 from swagger_server.itm import ITMScene
+from swagger_server.itm.domain_context import DomainContext
 
 class WumpusScene(ITMScene):
     """
     Class for managing a wumpus scene in the ITM system.
     """
 
-    def __init__(self, scene: Scene):
+    def __init__(self, scene: Scene, ctx: DomainContext):
         """
         Initialize an instance of WumpusScene.
         """
-        super().__init__(scene)
+        super().__init__(scene, ctx)
 
     def get_valid_action_types(self, state: State):
         remaining_action_types = super().get_valid_action_types(state)
