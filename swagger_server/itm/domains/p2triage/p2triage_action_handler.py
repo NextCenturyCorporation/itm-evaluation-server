@@ -7,7 +7,7 @@ from swagger_server.p2triage.models import (
 )
 from swagger_server.itm import ITMActionHandler
 from swagger_server.itm.domain_context import DomainContext
-from swagger_server.util import get_swagger_class_enum_values
+from swagger_server.itm.utils import get_swagger_class_enum_values
 
 class P2TriageActionHandler(ITMActionHandler):
     """

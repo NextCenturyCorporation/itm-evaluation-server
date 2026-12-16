@@ -82,6 +82,16 @@ task postGeneration(dependsOn: 'openApiGenerate') {
             into "${outputDirectory}/${domain}/models"
         }
 
+        // Copy generated util.py and typing.py into domain-specific folder
+        copy {
+            from "${generatedApiDirectory}/${outputDirectory}/${domain}/util.py"
+            into "${outputDirectory}/${domain}"
+        }
+        copy {
+            from "${generatedApiDirectory}/${outputDirectory}/${domain}/typing_utils.py"
+            into "${outputDirectory}/${domain}"
+        }
+
         // Copy generated swagger file (that combines base and domain) into swagger folder
         copy {
              from "${generatedApiDirectory}/${outputDirectory}/${domain}/openapi/openapi.yaml"
@@ -93,8 +103,8 @@ task postGeneration(dependsOn: 'openApiGenerate') {
         println 'copied generated swagger file'
 
         // delete generated api directory
-        delete generatedApiDirectory
-        println "removed ${generatedApiDirectory}"
+        //delete generatedApiDirectory
+        //println "removed ${generatedApiDirectory}"
     }
 }
 

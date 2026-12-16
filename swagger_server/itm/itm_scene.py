@@ -7,7 +7,7 @@ from random import shuffle
 from inspect import signature
 from typing import TYPE_CHECKING, List
 from swagger_server.itm.domain_context import DomainContext
-from swagger_server.util import get_swagger_class_enum_values
+from swagger_server.itm.utils import get_swagger_class_enum_values
 
 if TYPE_CHECKING:
     # Seen by type checkers only. Not executed at runtime.

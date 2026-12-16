@@ -218,7 +218,7 @@ def intend_action(session_id, body=None):  # noqa: E501
         return 'Invalid Session ID', 400
     if connexion.request.is_json:
         body = session.ctx.models.Action.from_dict(connexion.request.get_json())
-    return session.validate_action(body=body)
+    return session.intend_action(body=body)
 
 
 def validate_action(session_id, body=None):  # noqa: E501
