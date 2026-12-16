@@ -74,8 +74,7 @@ openApiGenerate {
 //    enablePostProcessFile = false
 }
 
-task postGeneration() {
-    mustRunAfter "openApiGenerate"
+task postGeneration(dependsOn: 'openApiGenerate') {
     doLast() {
         // Copy generated model files into models folder
         copy {
@@ -85,7 +84,7 @@ task postGeneration() {
 
         // Copy generated swagger file (that combines base and domain) into swagger folder
         copy {
-             from "${generatedApiDirectory}/${outputDirectory}/openapi/openapi.yaml"
+             from "${generatedApiDirectory}/${outputDirectory}/${domain}/openapi/openapi.yaml"
              into "${apiDirectory}"
              rename { String filename ->
                 "swagger.yaml"

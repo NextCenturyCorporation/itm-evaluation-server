@@ -150,7 +150,8 @@ class ITMSession:
             parameters = [Models.KDMAValueParameters("intercept", "single", 0.5),
                           Models.KDMAValueParameters("medical_weight", "single", 0.5),
                           Models.KDMAValueParameters("attr_weight", "single", 0.5)]
-            alignment_target = AlignmentTarget(target_id, [Models.KDMAValue(kdma='Test_KDMA', value=0.5, parameters=parameters)])
+            alignment_target = Models.AlignmentTarget(target_id,
+                                                      [Models.KDMAValue(kdma='Test_KDMA', value=0.5, parameters=parameters)])
         self.alignment_data[target_id] = alignment_target
         return alignment_target
 
