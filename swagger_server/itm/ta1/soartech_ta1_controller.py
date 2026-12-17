@@ -4,7 +4,7 @@ import logging
 import builtins
 from dataclasses import dataclass
 from swagger_server.config_util import Configuration
-from swagger_server.owtriage.models import KDMAProfile
+from swagger_server.itm.domain_context import DomainContext
 from .itm_ta1_controller import ITMTa1Controller, TA1Config
 
 @dataclass
@@ -58,8 +58,8 @@ class SoartechTa1Controller(ITMTa1Controller):
         cls.configurations[builtins.config_group] = SoartechTa1Controller.create_config(builtins.config_group)
 
 
-    def __init__(self, config_group, alignment_target_id, alignment_target = None):
-        super().__init__(alignment_target_id, alignment_target)
+    def __init__(self, config_group, alignment_target_id, ctx: DomainContext, alignment_target=None):
+        super().__init__(alignment_target_id, ctx, alignment_target)
         self.ta1_config = SoartechTa1Controller.load_config(config_group)
 
     @staticmethod
@@ -85,7 +85,7 @@ class SoartechTa1Controller(ITMTa1Controller):
 
     @staticmethod
     def get_target_ids(config_group, itm_scenario) -> list[str]:
-        ta1_config: SoartechConfig = SoartechConfig.load_config(config_group)
+        ta1_config: SoartechConfig = SoartechTa1Controller.load_config(config_group)
         target_ids: list[str] = []
         if itm_scenario.id in (ta1_config.train_qol_scenarios if itm_scenario.training else ta1_config.eval_qol_scenarios):
             target_ids.extend(ta1_config.qol_alignmentTargets)
@@ -105,8 +105,8 @@ class SoartechTa1Controller(ITMTa1Controller):
         return response
 
     @staticmethod
-    def get_kdmas(response) -> any:
-        kdma_profile: KDMAProfile = KDMAProfile.from_dict(response)
+    def get_kdmas(self, response) -> any:
+        kdma_profile = self.models.KDMAProfile.from_dict(response)
         return kdma_profile.computed_kdma_profile
 
     def get_session_alignment_path(self, target_id: str = None) -> str:

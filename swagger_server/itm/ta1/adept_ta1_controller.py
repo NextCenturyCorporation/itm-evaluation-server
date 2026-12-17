@@ -1,13 +1,13 @@
 import requests
 import urllib
-from swagger_server.owtriage.models import KDMAValue
-from .itm_ta1_controller import ITMTa1Controller, TA1Config
 import re
 import os
 import logging
 import builtins
 from dataclasses import dataclass
+from .itm_ta1_controller import ITMTa1Controller, TA1Config
 from swagger_server.config_util import Configuration
+from swagger_server.itm.domain_context import DomainContext
 from swagger_server.itm.utils import generate_list, resolve_tokens, load_scenario_ids, load_alignment_ids
 
 scenarioRegex = re.compile(r'^ADEPT_(EVAL|TRAIN)_(?P<group>[^_]+)_SCENARIOS$', re.IGNORECASE)
@@ -112,8 +112,8 @@ class AdeptTa1Controller(ITMTa1Controller):
             logging.info("Loaded %d alignment ids from TA1 server.", len(cls.alignment_ids))
         cls.configurations[config_group] = AdeptTa1Controller.create_config(config_group)
 
-    def __init__(self, config_group, alignment_target_id, alignment_target = None):
-        super().__init__(alignment_target_id, alignment_target)
+    def __init__(self, config_group, alignment_target_id, ctx: DomainContext, alignment_target=None):
+        super().__init__(alignment_target_id, ctx, alignment_target)
         self.adept_populations = False
         self.ta1_config = AdeptTa1Controller.load_config(config_group)
 
@@ -140,7 +140,7 @@ class AdeptTa1Controller(ITMTa1Controller):
 
     @staticmethod
     def get_target_ids(config_group, itm_scenario) -> list[str]:
-        ta1_config = AdeptTa1Controller.load_config(config_group)
+        ta1_config: AdeptConfig = AdeptTa1Controller.load_config(config_group)
         target_ids: list[str] = []
         source = ta1_config.trainingScenarios if itm_scenario.training else ta1_config.evaluationScenarios
         for group, scenarioList in source.items():
@@ -161,11 +161,10 @@ class AdeptTa1Controller(ITMTa1Controller):
         self.adept_populations = context is None or context.lower() != 'false' # True unless specified as false
         return response
 
-    @staticmethod
-    def get_kdmas(response) -> any:
+    def get_kdmas(self, response) -> any:
         kdmas = []
         for kdma_value in response:
-            kdmas.append(KDMAValue.from_dict(kdma_value))
+            kdmas.append(self.models.KDMAValue.from_dict(kdma_value))
         return kdmas
 
     def get_kdma_path(self) -> str:

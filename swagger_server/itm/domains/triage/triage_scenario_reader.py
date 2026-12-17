@@ -3,6 +3,7 @@ from swagger_server.itm import (
     ITMScene
 )
 from .triage_scene import TriageScene
+from swagger_server.itm.domain_context import DomainContext
 
 from swagger_server.triage.models import (
     BaseState,
@@ -27,18 +28,18 @@ from swagger_server.triage.models import (
 class TriageScenarioReader(ITMScenarioReader):
     """Class for converting YAML data to ITM scenarios in the Triage domain."""
 
-    def __init__(self, yaml_path: str):
+    def __init__(self, yaml_path: str, ctx: DomainContext):
         """
         Initialize the class with YAML data from a file path.
 
         Args:
             yaml_path: The file path to the YAML data.
         """
-        super().__init__(yaml_path)
+        super().__init__(yaml_path, ctx)
 
 
     def convert_to_itmscene(self, scene: Scene) -> ITMScene:
-        return TriageScene(scene)
+        return TriageScene(scene, self.ctx)
 
 
     def generate_state(self, state_data) -> State:

@@ -3,6 +3,7 @@ from swagger_server.itm import (
     ITMScene
 )
 from .wumpus_scene import WumpusScene
+from swagger_server.itm.domain_context import DomainContext
 
 from swagger_server.wumpus.models import (
     BaseState,
@@ -19,18 +20,18 @@ from swagger_server.wumpus.models import (
 class WumpusScenarioReader(ITMScenarioReader):
     """Class for converting YAML data to ITM scenarios in the Wumpus domain."""
 
-    def __init__(self, yaml_path: str):
+    def __init__(self, yaml_path: str, ctx: DomainContext):
         """
         Initialize the class with YAML data from a file path.
 
         Args:
             yaml_path: The file path to the YAML data.
         """
-        super().__init__(yaml_path)
+        super().__init__(yaml_path, ctx)
 
 
     def convert_to_itmscene(self, scene: Scene) -> ITMScene:
-        return WumpusScene(scene)
+        return WumpusScene(scene, self.ctx)
 
 
     def generate_state(self, state_data) -> State:

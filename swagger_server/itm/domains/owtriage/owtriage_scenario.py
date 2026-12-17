@@ -12,8 +12,8 @@ class OWTriageScenario(ITMScenario):
 
     UNSEEN_TEXT = "This patient is not currently visible; you would have to move this patient's location."
 
-    def __init__(self, yaml_path, session, ta1_name, training = False) -> None:
-        super().__init__(yaml_path, session, ta1_name, training)
+    def __init__(self, yaml_path, session, ctx, ta1_name, training=False) -> None:
+        super().__init__(yaml_path, session, ctx, ta1_name, training)
 
         self.probe_map: dict[str, dict[str, str]] = None
         self.treatment_order: list = None

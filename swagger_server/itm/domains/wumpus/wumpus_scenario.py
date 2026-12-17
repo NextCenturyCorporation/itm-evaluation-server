@@ -7,8 +7,8 @@ from swagger_server.itm import ITMScenario
 
 class WumpusScenario(ITMScenario):
 
-    def __init__(self, yaml_path, session, ta1_name, training = False) -> None:
-        super().__init__(yaml_path, session, ta1_name, training)
+    def __init__(self, yaml_path, session, ctx, ta1_name, training=False) -> None:
+        super().__init__(yaml_path, session, ctx, ta1_name, training)
 
 
     def clear_hidden_data(self, state: State, training: bool):

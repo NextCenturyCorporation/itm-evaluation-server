@@ -1,20 +1,22 @@
 from connexion.apps.flask_app import FlaskJSONEncoder
 
-# TODO: Make this work cross-domain, or have swagger_server/__main__.py use domain-specific encoder
-from swagger_server.owtriage.models.base_model import Model
+def _is_generated_model(o) -> bool:
+    """True for an instance of any domain's generated model class."""
+    return (not isinstance(o, type)
+            and hasattr(o, "openapi_types")
+            and hasattr(o, "attribute_map"))
 
 
 class JSONEncoder(FlaskJSONEncoder):
     include_nulls = False
 
     def default(self, o):
-        if isinstance(o, Model):
+        if _is_generated_model(o):
             dikt = {}
             for attr in o.openapi_types:
                 value = getattr(o, attr)
                 if value is None and not self.include_nulls:
                     continue
-                attr = o.attribute_map[attr]
-                dikt[attr] = value
+                dikt[o.attribute_map[attr]] = value
             return dikt
         return FlaskJSONEncoder.default(self, o)
